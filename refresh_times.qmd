@@ -18,7 +18,7 @@ Changes don't show up everywhere at once. Each survey, sheet, and dashboard refr
 | [SY26-27 Participant Roster](https://teachinglab.monday.com/boards/18416567790) | Teacher lists on IPG, Student Work, and Coaching Cycle Student Outcomes | Next morning, around 4 AM |
 | [SY26-27 Participant Roster](https://teachinglab.monday.com/boards/18416567790) | [FY27 Data Collection Tracker](https://docs.google.com/spreadsheets/d/16PLobzihuwtYfqCg0Uk1YivBcbLtOFfclualc72WVRU/edit?gid=0#gid=0) | Next morning (the roster is copied overnight, around 12:30 AM) |
 | [FY27 Coaching Log](https://teachinglab.monday.com/boards/18416482214) | Coaching dashboards and the tracker | Within about an hour |
-| [FY27 Master Survey Input sheet](https://docs.google.com/spreadsheets/d/1hbs5d1uf2xqDvs0hG68hZG4ttmf7BhqKDuKCNNaYd54/edit) (sites, schools, districts) | Site and school questions on every FY27 survey | Next morning, around 6:30 AM |
+| [Survey Sites in Form Hub](https://tl-form-hub.vercel.app/survey-sites) (after registry rollout) | Site and school choices. Renames and retirements sync after approval. | Next morning, around 6:30 AM |
 | [FY27 Project Staffing Match](https://teachinglab.monday.com/boards/6902955796) | Who's CC'd on daily facilitator reports | Next weekday morning's report |
 
 Because the survey lists refresh before 7 AM, **a change made during the workday shows up in surveys the next morning, not the same day.**
