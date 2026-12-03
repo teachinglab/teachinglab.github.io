@@ -10,8 +10,8 @@ flowchart LR
 
     subgraph ec2["AWS EC2 — tl-data.teachinglab.org"]
         subgraph connect["Posit Connect"]
-            sched_jobs["~30 scheduled Quarto jobs<br/>(posit_automations/)"]
-            connect_apis["4 plumber APIs<br/>(api/): monday-webhook,<br/>tracker-webhook, automated_decks,<br/>tl-survey-comm-api"]
+            sched_jobs["Scheduled Quarto jobs<br/>(posit_automations/)"]
+            connect_apis["2 plumber APIs<br/>(api/): monday-webhook,<br/>tracker-webhook"]
             apps["Shiny + Streamlit dashboards<br/>(dashboards/posit-connect/)"]
         end
         subgraph pm2_api["tl-api plumber — pm2, port 8000"]

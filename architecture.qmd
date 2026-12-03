@@ -11,7 +11,7 @@ mermaid:
 ---
 
 ::: {.callout-note appearance="simple"}
-This page is generated from `ARCHITECTURE.md` in the TeachingLab package repo and re-synced whenever the Connect inventory refreshes (last sync: 2026-11-18). Edit it there, not here.
+This page is generated from `ARCHITECTURE.md` in the TeachingLab package repo and re-synced whenever the Connect inventory refreshes (last sync: 2026-12-03). Edit it there, not here.
 :::
 
 Internal (login-required) hosted versions on Posit Connect:
@@ -47,8 +47,8 @@ flowchart LR
 
     subgraph ec2["AWS EC2 — tl-data.teachinglab.org"]
         subgraph connect["Posit Connect"]
-            sched_jobs["~30 scheduled Quarto jobs<br/>(posit_automations/)"]
-            connect_apis["4 plumber APIs<br/>(api/): monday-webhook,<br/>tracker-webhook, automated_decks,<br/>tl-survey-comm-api"]
+            sched_jobs["Scheduled Quarto jobs<br/>(posit_automations/)"]
+            connect_apis["2 plumber APIs<br/>(api/): monday-webhook,<br/>tracker-webhook"]
             apps["Shiny + Streamlit dashboards<br/>(dashboards/posit-connect/)"]
         end
         subgraph pm2_api["tl-api plumber — pm2, port 8000"]
@@ -180,7 +180,6 @@ flowchart LR
     monday["Monday.com"]
     qualtrics["Qualtrics"]
     gsheets["Google Sheets / Drive"]
-    gslides["Google Slides"]
     s3[("AWS S3")]
     serving["Connect dashboards,<br/>pins, emails"]
 
@@ -195,10 +194,9 @@ flowchart LR
 
     s3 -- "coaching tracker,<br/>student outcomes, daily" --> gsheets
     monday -- "logistics subitems sync,<br/>D75 sub-school (daily + webhook)" --> monday
-    monday -- "deck list → automated decks" --> gslides
 
     s3 --> serving
-    serving -. "user-entered data:<br/>student work grades,<br/>CAP usage events" .-> s3
+    serving -. "user-entered data:<br/>student work grades" .-> s3
 
     yc["YC's stuff (WIP)<br/>web forms + bulk upload"] -. "coaching log form (TBD)" .-> monday
     yc -. "roster form + bulk upload (TBD)" .-> monday
@@ -206,7 +204,6 @@ flowchart LR
     classDef qualtrics fill:#0f9d8f,stroke:#0b7568,color:#ffffff
     classDef monday fill:#e2445c,stroke:#b23548,color:#ffffff
     classDef google fill:#188038,stroke:#12602a,color:#ffffff
-    classDef gslides fill:#f9ab00,stroke:#c78900,color:#20242a
     classDef aws fill:#ec7211,stroke:#b85a0e,color:#ffffff
     classDef output fill:#04abeb,stroke:#0380b0,color:#ffffff
     classDef wip fill:#8a63c9,stroke:#6b48a8,color:#ffffff,stroke-dasharray:6 4
@@ -214,7 +211,6 @@ flowchart LR
     class qualtrics qualtrics
     class monday monday
     class gsheets google
-    class gslides gslides
     class s3 aws
     class serving output
     class yc wip
@@ -230,7 +226,7 @@ Route detail:
 | Route | What moves | Jobs / mechanisms | Cadence |
 |---|---|---|---|
 | Qualtrics → S3 | Survey responses → cleaned parquet in the FY bucket (`tl-surveys-27`) | `ec2_tl_scripts/update_<survey>.R`, triggered by the completion web service in each survey flow (tl-api `/update`) | Minutes after each submission |
-| Monday → S3 | Coaching log, coach roster, project log, staffing match, facilitator board, logistics lookups, deck list, misc boards → `tl-monday` / `coaching-data-tl` | `update_coaching_log_27`, `update_coaching_roster_27`, `update_project_log`, `employee_info`, `update_fac_board`, `save_various_monday_boards`, `update_fac_course_list_daily_fy27`, `update_deck_list` | Nightly |
+| Monday → S3 | Coaching log, coach roster, project log, staffing match, facilitator board, logistics lookups, misc boards → `tl-monday` / `coaching-data-tl` | `update_coaching_log_27`, `update_coaching_roster_27`, `update_project_log`, `employee_info`, `update_fac_board`, `save_various_monday_boards`, `update_fac_course_list_daily_fy27` | Nightly |
 | Monday → S3 (event) | PL/coaching calendar parquet | `monday-webhook` Connect API (+ daily rebuild) | On board change |
 | Monday → Qualtrics | Survey dropdowns and logic: coach, teacher/coachee, facilitator, and course choices; participant feedback survey flow | `update_coach_selection`, `update_coachee_selection_27`, `update_facilitator_choices`, `update_course_choices`, `update_pf_flow` | Daily |
 | Google Sheets → Qualtrics | Master Survey Input workbook → site/subsite choices and display logic across surveys | `update_site_choices` | Daily |
@@ -239,10 +235,10 @@ Route detail:
 | S3 → Google Sheets | Coaching tracker completion status; student outcomes | `tracker_27`, `update_student_outcomes(_2)` | Daily |
 | S3 → Qualtrics (runtime) | `survey-ids/user_database.parquet` (autofill + skip logic) and `tl-monday/pl_today_facilitators_fy27.rds` (today's facilitator list), read when a participant opens a survey | tl-api `/check_email_or_name`, `/facilitators_coaches`, called from survey-embedded JS | On survey open |
 | Monday → Monday | Coaching log entries → logistics board subitems; D75 sub-school routing | `monday_subitems_logistics` (daily), `monday-webhook` (event) | Daily + webhook |
-| Monday → Google Slides | Deck list board → generated slide decks | `update_deck_list` + `automated_decks` Connect API | Daily / on demand |
 | S3 → serving | Everything above feeds Connect dashboards, pins, reports, and emails | Connect apps and scheduled jobs | On load / per schedule |
 | Serving → S3 | User-entered data flowing back: student work grading inputs | Grading apps | On use |
-| Serving → PostHog | Dashboard usage events (opens, closes, tabs, filters) for every tracked Shiny app, via `tlShiny::track_usage()`; replaced the S3 usage log and rollups 2026-11-16. PostHog's free plan keeps 1 year, so `export_posthog_usage` archives each month to `s3://tl-miscellaneous/posthog_usage/events/YYYY-MM.parquet` for year-over-year comparisons | Tracked dashboards, `export_posthog_usage` (monthly) | On use + monthly |
+| Serving → PostHog | Dashboard usage events (opens, closes, tabs, filters) for every tracked Shiny app, via `tlShiny::track_usage()`; replaced the S3 usage log and rollups 2026-11-16. PostHog's free plan keeps 1 year, so `export_posthog_usage` archives the events daily, by month, to `s3://tl-miscellaneous/posthog_usage/events/YYYY-MM.parquet` for year-over-year comparisons | Tracked dashboards, `export_posthog_usage` (daily) | On use + daily |
+| Form hub → PostHog | tl-form-hub usage under `app = "form_hub"` with a `form` property: `form_opened`, `form_submit_clicked` and `form_validation_failed` (field names only) from the browser, plus pageviews; `form_submitted` / `submission_deleted` from the server with `ok`, HTTP `status` and `duration_ms`. Person = signed-in email. Production only (`VERCEL_ENV=production`, or `USAGE_TRACKING=on`). No form contents are sent | tl-form-hub (`app/utils/usage*.ts`), archived by `export_posthog_usage` | On use |
 | YC's stuff → Monday *(WIP)* | Planned: web forms for coaching log and coaching roster entry, plus a bulk upload feeding the roster — details deliberately TBD for now | TBD | On submit / on upload |
 
 ## S3 buckets
@@ -255,7 +251,7 @@ once the current-year object appears. Bind both years rather than falling back.
 | Bucket | Holds | Written by | Read by |
 |---|---|---|---|
 | `tl-surveys-27` (also `-26`, `-25`, and the unsuffixed `tl-surveys`) | Cleaned survey parquet, one object per survey per fiscal year | `ec2_tl_scripts/update_<survey>.R`, `update_student_work` | Nearly every dashboard, report, and email |
-| `tl-monday` | Monday board saves: coaching log, rosters, facilitator board, staffing, logistics lookups, deck list, today's facilitators | `update_coaching_log_27`, `update_coaching_roster_27`, `save_various_monday_boards`, `update_fac_board`, `update_fac_course_list_daily_fy27`, `update_deck_list` | Dashboards, trackers, the Qualtrics choice-list jobs, tl-api |
+| `tl-monday` | Monday board saves: coaching log, rosters, facilitator board, staffing, logistics lookups, today's facilitators | `update_coaching_log_27`, `update_coaching_roster_27`, `save_various_monday_boards`, `update_fac_board`, `update_fac_course_list_daily_fy27` | Dashboards, trackers, the Qualtrics choice-list jobs, tl-api |
 | `coaching-data-tl` | Coaching-specific derived data (CAPs, coaching outcomes, calendar parquet) | Coaching jobs, `monday-webhook` | Coaching dashboards, `/calendar` endpoints |
 | `tl-student-work-27` | The actual student work PDFs, one object per uploaded sample | `update_student_work` | `student_work_samples` and `student_work_graded` apps |
 | `survey-ids` | `user_database.parquet` — the participant lookup Qualtrics reads at survey open | `ec2_tl_scripts` | tl-api `/check_email_or_name` |
@@ -269,14 +265,16 @@ is supposed to run. The runtime view lives in the **Connect Infrastructure
 Monitor** (`posit_automations/monitor_connect_scripts.qmd`, published at
 <https://tl-data.teachinglab.org/monitor_connect_scripts/>, itself a daily
 scheduled job). It queries the Connect API for every static-rendered script and
-shows last run time, success rate, run duration trends, and anything overdue by
-more than 15 minutes.
+shows last run time, success rate, run duration trends, and anything overdue
+(no run in twice its schedule's normal gap, judged from the job history because
+Connect's `next_run` field lags). The daily S3 freshness monitor posts failed and
+overdue jobs to #data-bot.
 
 The two views deliberately cover different sets:
 
 | | This document | Connect Monitor |
 |---|---|---|
-| Scheduled Quarto/R Markdown jobs | ✅ the 30 active ones, with cadence and repo path | ✅ all of them, with health and timing |
+| Scheduled Quarto/R Markdown jobs | ✅ every active one, with cadence and repo path | ✅ all of them, with health and timing |
 | Deployed-but-unscheduled static content | ❌ omitted | ✅ shown (with no next run) |
 | Plumber APIs, Shiny/Streamlit apps | ✅ listed with repo paths | ❌ out of scope (static content only) |
 | Data flows, buckets, write-backs, event triggers | ✅ | ❌ |
@@ -316,98 +314,86 @@ content itself can stay deployed and simply becomes unscheduled.
 
 <!-- BEGIN GENERATED: connect-inventory -->
 
-_Auto-generated from the Posit Connect API on 2026-11-16 16:43 EST by `data_scripts/generate_architecture.R`. Do not edit this section by hand._
+_Auto-generated from the Posit Connect API on 2026-12-03 16:03 EST by `data_scripts/generate_architecture.R`. Do not edit this section by hand._
 
-**Connect server:** https://tl-data.teachinglab.org — 292 content items, 33 active schedules, 4 APIs, 35 interactive apps.
+**Connect server:** https://tl-data.teachinglab.org — 106 live content items (201 archived, not listed), 39 active schedules, 2 APIs, 19 interactive apps.
 
-### Active scheduled jobs (33)
+### Active scheduled jobs (39)
 
-|Job                                                 |Cadence       |Run Time (ET) |Source in Repo                 |
-|:---------------------------------------------------|:-------------|:-------------|:------------------------------|
-|Employee Info                                       |Daily         |23:00         |posit_automations/data_updates |
-|Knowledge Assessments Score (FY27)                  |Daily         |08:51         |posit_automations/data_updates |
-|L&R Name Audit                                      |Daily         |08:00         |*(not in this repo)*           |
-|Monitor Connect Scripts                             |Daily         |11:24         |posit_automations              |
-|Qualtrics Checks                                    |Daily         |00:00         |posit_automations/validation   |
-|Save Various Monday Boards                          |Daily         |04:58         |posit_automations/data_updates |
-|Staffing Dashboard Targets Workflow                 |Daily         |00:00         |posit_automations/cap_targets  |
-|TL File Upload Email                                |Daily         |18:00         |posit_automations/emails       |
-|Update ASSISTments Participants                     |Daily         |06:00         |*(not in this repo)*           |
-|Update Alchemer Autocomplete                        |Daily         |07:00         |*(not in this repo)*           |
-|Update Coach Selection                              |Daily         |03:54         |posit_automations/data_updates |
-|Update Coachee Selection (FY27)                     |Daily         |02:54         |posit_automations/data_updates |
-|Update Coaching Roster (FY27)                       |Daily         |23:30         |posit_automations/data_updates |
-|Update Course Choices                               |Daily         |06:00         |posit_automations/data_updates |
-|Update Fac Board                                    |Daily         |00:00         |posit_automations/data_updates |
-|Update Fac Course List Daily (FY27)                 |Daily         |05:00         |posit_automations/data_updates |
-|Update Facilitator Choices                          |Daily         |06:00         |posit_automations/data_updates |
-|Update PF Flow                                      |Daily         |06:00         |posit_automations/data_updates |
-|Update Project Log                                  |Daily         |23:30         |posit_automations/data_updates |
-|Update Site Choices                                 |Daily         |05:30         |posit_automations/data_updates |
-|Update Student Outcomes                             |Daily         |01:46         |posit_automations/data_updates |
-|Update Student Work (FY27)                          |Daily         |03:21         |posit_automations/data_updates |
-|Duncan Weekly Project Log                           |Every 1 weeks |04:00         |*(not in this repo)*           |
-|Data Collection Sync                                |Hourly        |09:03         |*(not in this repo)*           |
-|FY27 Response Rates & Key Outcomes (Project Health) |Hourly        |09:11         |*(not in this repo)*           |
-|Tracker (FY27)                                      |Hourly        |12:00         |posit_automations              |
-|Update Coaching Log (FY27)                          |Hourly        |12:30         |posit_automations/data_updates |
-|Automated Biweekly Reports                          |Twice monthly |01:38         |*(not in this repo)*           |
-|Generate Daily Reports                              |Weekdays      |02:58         |*(not in this repo)*           |
-|Validate Roster (FY27)                              |Weekdays      |07:00         |*(not in this repo)*           |
-|Sarah Tierney Custom Design Loops                   |Weekly (Mon)  |00:10         |posit_automations/misc         |
-|Managers Automated Weekly Project Log Emails        |Weekly (Thu)  |04:00         |posit_automations/emails       |
-|Project Manager Leads Automated Staffing Emails     |Weekly (Thu)  |04:05         |posit_automations/emails       |
+|Job                                                 |Cadence       |Run Time (ET) |Source in Repo                                                               |
+|:---------------------------------------------------|:-------------|:-------------|:----------------------------------------------------------------------------|
+|Employee Info                                       |Daily         |23:00         |posit_automations/data_updates/employee_info.qmd                             |
+|Export PostHog Usage                                |Daily         |06:07         |posit_automations/data_updates/export_posthog_usage.qmd                      |
+|FY27 Coaching Delivery                              |Daily         |07:00         |posit_automations/reports                                                    |
+|Knowledge Assessments Score (FY27)                  |Daily         |08:51         |posit_automations/data_updates/knowledge_assessments_score_27.qmd            |
+|L&R Name Audit                                      |Daily         |08:00         |posit_automations/validation/lr_name_audit.qmd                               |
+|Monitor Connect Scripts                             |Daily         |11:24         |posit_automations/monitor_connect_scripts.qmd                                |
+|Qualtrics Checks                                    |Daily         |00:00         |posit_automations/validation/qualtrics_checks.qmd                            |
+|S3 Freshness Monitor                                |Daily         |08:00         |posit_automations/data_updates/s3_freshness_monitor.qmd                      |
+|Save Various Monday Boards                          |Daily         |04:58         |posit_automations/data_updates/save_various_monday_boards.qmd                |
+|TL File Upload Email                                |Daily         |18:00         |posit_automations/emails/tl_file_upload_email.qmd                            |
+|Update ASSISTments Participants                     |Daily         |06:00         |posit_automations/data_updates/update_assistments_participants.qmd           |
+|Update Alchemer Autocomplete                        |Daily         |07:00         |posit_automations/data_updates/update_alchemer_autocomplete.qmd              |
+|Update Coach Selection                              |Daily         |03:54         |posit_automations/data_updates/update_coach_selection.qmd                    |
+|Update Coachee Selection (FY27)                     |Daily         |02:54         |posit_automations/data_updates/update_coachee_selection_27.qmd               |
+|Update Course Choices                               |Daily         |06:00         |posit_automations/data_updates/update_course_choices.qmd                     |
+|Update Educator IDs                                 |Daily         |06:00         |posit_automations/data_updates/update_educator_ids.qmd                       |
+|Update Educator Spine                               |Daily         |06:30         |posit_automations/data_updates/update_educator_spine.qmd                     |
+|Update Fac Board                                    |Daily         |00:00         |posit_automations/data_updates/update_fac_board.qmd                          |
+|Update Fac Course List Daily (FY27)                 |Daily         |05:00         |posit_automations/data_updates/update_fac_course_list_daily_fy27.qmd         |
+|Update Facilitator Choices                          |Daily         |06:00         |posit_automations/data_updates/update_facilitator_choices.qmd                |
+|Update PF Flow                                      |Daily         |06:00         |posit_automations/data_updates/update_pf_flow.qmd                            |
+|Update Project Log                                  |Daily         |23:30         |posit_automations/data_updates/update_project_log.qmd                        |
+|Update Site Choices                                 |Daily         |05:30         |posit_automations/data_updates/update_site_choices.qmd                       |
+|Update Student Work (FY27)                          |Daily         |03:21         |posit_automations/data_updates/update_student_work_27.qmd                    |
+|Duncan Weekly Project Log                           |Every 1 weeks |04:00         |posit_automations/data_updates/duncan_weekly_project_log.qmd                 |
+|API Uptime Monitor                                  |Every 15 min  |11:15         |posit_automations/data_updates/api_uptime_monitor.qmd                        |
+|Data Collection Sync                                |Hourly        |09:03         |posit_automations/data_updates/data_collection_sync.qmd                      |
+|FY27 Response Rates & Key Outcomes (Project Health) |Hourly        |08:50         |posit_automations/project_health_27.qmd                                      |
+|Pin Coaching Log (FY27)                             |Hourly        |11:50         |posit_automations/data_updates/pin_coaching_log_27.qmd                       |
+|Tracker (FY27)                                      |Hourly        |12:00         |posit_automations/tracker_27.qmd                                             |
+|Update Coaching Log (FY27)                          |Hourly        |11:30         |posit_automations/data_updates/update_coaching_log_27.qmd                    |
+|Update Coaching Roster (FY27)                       |Hourly        |11:15         |posit_automations/data_updates/update_coaching_roster_27.qmd                 |
+|Update Media Consent                                |Hourly        |16:25         |*(not in this repo)*                                                         |
+|Automated Biweekly Reports                          |Twice monthly |01:38         |*(not in this repo)*                                                         |
+|Generate Daily Reports                              |Weekdays      |02:58         |*(not in this repo)*                                                         |
+|Validate Roster (FY27)                              |Weekdays      |07:00         |posit_automations/validation/validate_roster_27.qmd                          |
+|Sarah Tierney Custom Design Loops                   |Weekly (Mon)  |00:10         |posit_automations/misc/sarah_tierney_custom_design_loops.qmd                 |
+|Managers Automated Weekly Project Log Emails        |Weekly (Thu)  |04:00         |posit_automations/emails/managers_automated_weekly_project_log_emails.qmd    |
+|Project Manager Leads Automated Staffing Emails     |Weekly (Thu)  |04:05         |posit_automations/emails/project_manager_leads_automated_staffing_emails.qmd |
 
 ### Deployed APIs on Connect
 
-|API                |Last Deployed |Source in Repo         |
-|:------------------|:-------------|:----------------------|
-|Monday Webhook     |2026-11-05    |api/monday-webhook     |
-|Tracker Webhook    |2026-11-02    |api/tracker-webhook    |
-|Automated Decks    |2026-09-28    |api/automated_decks    |
-|TL Survey Comm API |2026-09-28    |api/tl-survey-comm-api |
+|API             |Last Deployed |Source in Repo      |
+|:---------------|:-------------|:-------------------|
+|Monday Webhook  |2026-12-03    |api/monday-webhook  |
+|Tracker Webhook |2026-11-19    |api/tracker-webhook |
 
 ### Interactive apps on Connect
 
 Apps not deployed recently may be inactive — check before assuming they are live.
 
-|App                              |Framework        |Last Deployed |Source in Repo                                         |
-|:--------------------------------|:----------------|:-------------|:------------------------------------------------------|
-|Project Log TL                   |shiny            |2026-11-16    |dashboards/posit-connect/project_log_tl                |
-|Student Work Graded              |shiny            |2026-11-16    |dashboards/posit-connect/student_work_graded           |
-|IPG Raw Reports                  |shiny            |2026-11-16    |dashboards/posit-connect/ipg_raw_reports               |
-|Participant Feedback             |shiny            |2026-11-16    |dashboards/posit-connect/participant_feedback          |
-|Ongoing Report                   |shiny            |2026-11-16    |dashboards/posit-connect/ongoing_report                |
-|Student Work Grading             |shiny            |2026-11-13    |dashboards/posit-connect/student_work_grading          |
-|Teaching Lab Finance Allocations |shiny            |2026-11-12    |*(not in this repo)*                                   |
-|Email Link Clicks                |shiny            |2026-11-05    |*(not in this repo)*                                   |
-|Project Log Report 2             |quarto-shiny     |2026-11-05    |posit_automations/reports                              |
-|Coaching Documentation & Tools   |shiny            |2026-11-02    |dashboards/posit-connect/coaching_documentation_survey |
-|TL Individual Feedback           |shiny            |2026-11-02    |dashboards/posit-connect/tl_individual_feedback        |
-|Course Assessments               |shiny            |2026-11-02    |dashboards/deprecated/course_assessments               |
-|Ongoing Report Staging           |shiny            |2026-10-30    |*(not in this repo)*                                   |
-|File Upload TL                   |shiny            |2026-10-26    |dashboards/posit-connect/file-upload-tl                |
-|ip_probe_tmp                     |shiny            |2026-10-26    |*(not in this repo)*                                   |
-|cap_usage_dashboard              |python-streamlit |2026-10-25    |*(not in this repo)*                                   |
-|Usage Metrics Dashboard          |shiny            |2026-10-25    |*(not in this repo)*                                   |
-|Plumber Logging                  |shiny            |2026-10-23    |dashboards/posit-connect/plumber-logging               |
-|coaching_action_plans_v2         |shiny            |2026-09-28    |dashboards/posit-connect/coaching_action_plans_v2      |
-|Ongoing Report Sidebot           |shiny            |2026-09-28    |dashboards/posit-connect/ongoing_report_sidebot        |
-|Teaching Lab API Monitor         |shiny            |2026-08-07    |dashboards/posit-connect/api_monitor                   |
-|Calendar Refresh Monitor         |shiny            |2026-08-03    |dashboards/posit-connect/calendar_refresh_monitor      |
-|TL PL Calendar                   |shiny            |2026-08-03    |dashboards/posit-connect/tl_pl_calendar                |
-|D9 D11 Coaching Outcomes         |shiny            |2026-07-24    |dashboards/posit-connect/d9_d11_coaching_outcomes      |
-|guskey_app                       |shiny            |2026-05-11    |*(not in this repo)*                                   |
-|cap_validation                   |shiny            |2026-03-11    |dashboards/posit-connect/cap_validation                |
-|tl_coteach                       |python-streamlit |2026-02-02    |*(not in this repo)*                                   |
-|ongoing_report_24_25             |shiny            |2026-01-05    |dashboards/posit-connect/ongoing_report_24_25          |
-|Generate Slide Deck              |shiny            |2025-11-30    |dashboards/posit-connect/generate_slide_deck           |
-|cap_survey                       |shiny            |2025-11-24    |*(not in this repo)*                                   |
-|coaching_action_plans            |shiny            |2025-11-03    |analysis/sy25_26/coaching_action_plans                 |
-|cap_naming_validator             |shiny            |2025-10-16    |dashboards/posit-connect/cap_naming_validator          |
-|tl_scrollytell                   |shiny            |2025-08-07    |*(not in this repo)*                                   |
-|TeachingLLM                      |shiny            |2024-06-04    |*(not in this repo)*                                   |
-|nps_monitoring_tl                |shiny            |2024-06-03    |*(not in this repo)*                                   |
+|App                              |Framework    |Last Deployed |Source in Repo                                         |
+|:--------------------------------|:------------|:-------------|:------------------------------------------------------|
+|Teaching Lab Finance Allocations |shiny        |2026-12-03    |dashboards/posit-connect/finance_allocations           |
+|Ongoing Report Sidebot           |shiny        |2026-12-03    |dashboards/posit-connect/ongoing_report_sidebot        |
+|D9 D11 Coaching Outcomes         |shiny        |2026-12-03    |dashboards/posit-connect/d9_d11_coaching_outcomes      |
+|Ongoing Report                   |shiny        |2026-11-28    |dashboards/posit-connect/ongoing_report                |
+|Participant Feedback             |shiny        |2026-11-27    |dashboards/shiny-server/tl_facilitator_data            |
+|IPG Raw Reports                  |shiny        |2026-11-25    |dashboards/posit-connect/ipg_raw_reports               |
+|Course Assessments               |shiny        |2026-11-23    |dashboards/posit-connect/course_assessments            |
+|TL PL Calendar                   |shiny        |2026-11-23    |dashboards/posit-connect/tl_pl_calendar                |
+|Plumber Logging                  |shiny        |2026-11-23    |dashboards/posit-connect/plumber-logging               |
+|Email Link Clicks                |shiny        |2026-11-23    |dashboards/posit-connect/email_link_clicks             |
+|Student Work Grading             |shiny        |2026-11-23    |dashboards/posit-connect/student_work_grading          |
+|Project Log TL                   |shiny        |2026-11-23    |dashboards/posit-connect/project_log_tl                |
+|Freshness Registry Editor        |shiny        |2026-11-23    |dashboards/posit-connect/freshness_registry_editor     |
+|Student Work Graded              |shiny        |2026-11-21    |dashboards/posit-connect/student_work_graded           |
+|TL Individual Feedback           |shiny        |2026-11-20    |dashboards/posit-connect/tl_individual_feedback        |
+|Project Log Report 2             |quarto-shiny |2026-11-19    |posit_automations/reports/project_log_report_2.qmd     |
+|Coaching Documentation & Tools   |shiny        |2026-11-02    |dashboards/posit-connect/coaching_documentation_survey |
+|File Upload TL                   |shiny        |2026-10-26    |dashboards/posit-connect/file-upload-tl                |
+|Calendar Refresh Monitor         |shiny        |2026-08-03    |dashboards/posit-connect/calendar_refresh_monitor      |
 
 ### Disabled schedules still on the server
 
